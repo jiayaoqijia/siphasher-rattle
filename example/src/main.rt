@@ -1,0 +1,57 @@
+// Copyright 2026 The siphasher-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Hashes a message with a key, uses the hasher in a map, and proves something about both.
+
+#![targets("x86_64-linux")]
+
+use siphasher::sip::{SipHasher13, SipHasher24};
+use siphasher::sip128;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+ghost { from Rattle.siphasher.specs use siphash };
+
+/// SipHash-2-4 of a message in two parts. The contract says that it's the paper's, and that the cut makes no
+/// difference.
+#[total]
+pub fn of_parts(key0: u64, key1: u64, head: &[u8], body: &[u8]) -> u64
+    ensures { result ≡ siphash 2 4 key0 key1 (head.now ++ body.now) }
+{
+    let mut hasher = SipHasher24::new_with_keys(key0, key1);
+    hasher.write(head);
+    hasher.write(body);
+    hasher.finish()
+}
+
+/// The standard library's map, with SipHash-1-3. The key is all zeros, so this doesn't stop attackers.
+pub type Stock = HashMap<u32, u32, BuildHasherDefault<SipHasher13>>;
+
+/// Puts a number into the map, and gives what the map then has for the key.
+#[total]
+pub fn stored(stock: &mut Stock, item: u32, count: u32) -> Option<u32>
+    ensures { result ≡ Some count }
+{
+    stock.insert(item, count);
+    stock.get(&item).copied()
+}
+
+#[unconfined]
+fn main() {
+    // The key and the message of the paper's example
+    let key = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    let message = &key[..15];
+    let hash = SipHasher24::new_with_key(&key).hash(message);
+    assert!(hash == 0xa129_ca61_49be_45e5);
+    println!("SipHash-2-4: {:016x}", hash);
+
+    let (key0, key1) = SipHasher24::new_with_key(&key).keys();
+    assert!(of_parts(key0, key1, &message[..4], &message[4..]) == hash);
+
+    let wide = sip128::SipHasher24::new_with_key(&key).hash(message);
+    println!("with 128 bits: {:032x}", wide.as_u128());
+
+    let mut stock = Stock::default();
+    assert!(stored(&mut stock, 7, 100) == Some(100));
+    println!("item 7: {}", stock[&7]);
+}

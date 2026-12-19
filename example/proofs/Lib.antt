@@ -1,0 +1,23 @@
+-- Copyright 2026 The siphasher-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.example.crate.needs use of_parts-returns-goal
+from Rattle.siphasher.specs use new, write
+from Rattle.siphasher.specs.Lemmas use finished, sip_hasher, then_more, written
+from Rattle.std.specs.Lemmas.Lookups use with_maps
+from std.List use ◌++◌
+from std.Path use ap, ◌∙◌
+
+pub ruleset default_tactic = (with_maps, sip_hasher)
+
+pub of_parts-returns {𝓁} : of_parts-returns-goal {𝓁}
+of_parts-returns known =
+    let start = new known.args.key0 known.args.key1 in
+    let head = written 2 known.args.head.now _ _ known.write.ensures.value
+      ∙ ap (write 2 known.args.head.now) known.new_with_keys-hasher.ensures.value in
+    let all = then_more 2 known.args.head.now known.args.body.now start _ _ head known.write-2.ensures.value in
+    finished 2 4 known.args.key0 known.args.key1 (known.args.head.now ++ known.args.body.now) _ known.finish.result all
+      known.finish.ensures.value
